@@ -58,7 +58,7 @@ function AttendanceReport() {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
-  // Fetch attendance report from backend
+  
   useEffect(() => {
     let isActive = true;
 
@@ -114,12 +114,12 @@ function AttendanceReport() {
     };
   }, [search, attendanceStatus, qrStatus]);
 
-  // Reset pagination when filters change
+  
   useEffect(() => {
     setCurrentPage(1);
   }, [search, attendanceStatus, qrStatus]);
 
-  // Pagination calculations
+  
   const totalRecords = attendanceData.length;
 
   const totalPages = Math.max(
@@ -134,19 +134,19 @@ function AttendanceReport() {
     totalRecords
   );
 
-  // Records for the current page
+  
   const currentRecords = useMemo(() => {
     return attendanceData.slice(startIndex, endIndex);
   }, [attendanceData, startIndex, endIndex]);
 
-  // Keep current page within valid range
+  
   useEffect(() => {
     if (currentPage > totalPages) {
       setCurrentPage(totalPages);
     }
   }, [currentPage, totalPages]);
 
-  // Export all filtered records to Excel
+  
   const exportToExcel = () => {
     if (attendanceData.length === 0) {
       alert("No attendance records available to export.");
@@ -164,7 +164,7 @@ function AttendanceReport() {
       "Punch In Site": record.punchInSite || "—",
       "QR Verification Status":
         record.qrVerificationStatus || "—",
-      "Attendance Status": record.attendanceStatus || "—",
+      // "Attendance Status": record.attendanceStatus || "—",
     }));
 
     const worksheet = XLSX.utils.json_to_sheet(exportData);
@@ -182,7 +182,7 @@ function AttendanceReport() {
     );
   };
 
-  // Clear all filters
+  
   const clearFilters = () => {
     setSearch("");
     setAttendanceStatus("");
@@ -193,7 +193,7 @@ function AttendanceReport() {
   return (
     <div className="attendance-report-page">
 
-      {/* Page Header */}
+      {}
       <div className="report-header">
         <div>
           <h1>Third Party Employee Attendance Report</h1>
@@ -212,7 +212,7 @@ function AttendanceReport() {
         </button>
       </div>
 
-      {/* Filters */}
+      {}
       <div className="filter-section">
 
         <div className="filter-group search-filter">
@@ -229,7 +229,7 @@ function AttendanceReport() {
           />
         </div>
 
-        <div className="filter-group">
+        {/* <div className="filter-group">
           <label htmlFor="attendanceStatus">
             Attendance Status
           </label>
@@ -245,7 +245,7 @@ function AttendanceReport() {
             <option value="Punched In">Punched In</option>
             <option value="Punched Out">Punched Out</option>
           </select>
-        </div>
+        </div> */}
 
         <div className="filter-group">
           <label htmlFor="qrStatus">
@@ -272,7 +272,7 @@ function AttendanceReport() {
         </button>
       </div>
 
-      {/* Attendance Report Table */}
+      {}
       <div className="report-table-container">
 
         <div className="table-heading">
@@ -310,7 +310,7 @@ function AttendanceReport() {
                   <th>Punch Out Time</th>
                   <th>Punch In Site</th>
                   <th>QR Verification Status</th>
-                  <th>Attendance Status</th>
+                  {/* <th>Attendance Status</th> */}
                 </tr>
               </thead>
 
@@ -345,7 +345,7 @@ function AttendanceReport() {
                       </span>
                     </td>
 
-                    <td>
+                    {/* <td>
                       <span
                         className={`status-badge ${
                           record.attendanceStatus === "Punched Out"
@@ -355,7 +355,7 @@ function AttendanceReport() {
                       >
                         {record.attendanceStatus || "—"}
                       </span>
-                    </td>
+                    </td> */}
                   </tr>
                 ))}
               </tbody>
@@ -364,7 +364,7 @@ function AttendanceReport() {
           </div>
         )}
 
-        {/* Pagination */}
+        {}
         {!loading && !error && totalRecords > 0 && (
           <div className="pagination-section">
 
