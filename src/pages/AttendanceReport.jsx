@@ -58,7 +58,7 @@ function AttendanceReport() {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
-  
+
   useEffect(() => {
     let isActive = true;
 
@@ -86,7 +86,7 @@ function AttendanceReport() {
           setAttendanceData([]);
           setError(
             response.data.message ||
-              "Unable to fetch attendance records."
+            "Unable to fetch attendance records."
           );
         }
       } catch (err) {
@@ -97,7 +97,7 @@ function AttendanceReport() {
         setAttendanceData([]);
         setError(
           err.response?.data?.message ||
-            "Unable to connect to the attendance report server."
+          "Unable to connect to the attendance report server."
         );
       } finally {
         if (isActive) {
@@ -114,12 +114,12 @@ function AttendanceReport() {
     };
   }, [search, attendanceStatus, qrStatus]);
 
-  
+
   useEffect(() => {
     setCurrentPage(1);
   }, [search, attendanceStatus, qrStatus]);
 
-  
+
   const totalRecords = attendanceData.length;
 
   const totalPages = Math.max(
@@ -134,19 +134,19 @@ function AttendanceReport() {
     totalRecords
   );
 
-  
+
   const currentRecords = useMemo(() => {
     return attendanceData.slice(startIndex, endIndex);
   }, [attendanceData, startIndex, endIndex]);
 
-  
+
   useEffect(() => {
     if (currentPage > totalPages) {
       setCurrentPage(totalPages);
     }
   }, [currentPage, totalPages]);
 
-  
+
   const exportToExcel = () => {
     if (attendanceData.length === 0) {
       alert("No attendance records available to export.");
@@ -157,11 +157,12 @@ function AttendanceReport() {
       "S.No.": index + 1,
       "Employee Name": record.employeeName || "",
       "Mobile Number": record.mobile || "",
+      "Sol Id": record.solId || "—",
+      "Unit Name": record.unitName || "—",
+"Unit Code": record.unitCode || "—",
       "Punch In Date": formatDate(record.punchInDate),
       "Punch In Time": formatTime(record.punchInTime),
-      "Punch Out Date": formatDate(record.punchOutDate),
-      "Punch Out Time": formatTime(record.punchOutTime),
-      "Punch In Site": record.punchInSite || "—",
+     
       "QR Verification Status":
         record.qrVerificationStatus || "—",
       // "Attendance Status": record.attendanceStatus || "—",
@@ -182,7 +183,7 @@ function AttendanceReport() {
     );
   };
 
-  
+
   const clearFilters = () => {
     setSearch("");
     setAttendanceStatus("");
@@ -193,7 +194,7 @@ function AttendanceReport() {
   return (
     <div className="attendance-report-page">
 
-      {}
+      { }
       <div className="report-header">
         <div>
           <h1>Third Party Employee Attendance Report</h1>
@@ -212,7 +213,7 @@ function AttendanceReport() {
         </button>
       </div>
 
-      {}
+      { }
       <div className="filter-section">
 
         <div className="filter-group search-filter">
@@ -272,7 +273,7 @@ function AttendanceReport() {
         </button>
       </div>
 
-      {}
+      { }
       <div className="report-table-container">
 
         <div className="table-heading">
@@ -304,11 +305,14 @@ function AttendanceReport() {
                   <th>S.No.</th>
                   <th>Employee Name</th>
                   <th>Mobile Number</th>
+                  <th>Sol Id</th>
+                  <th>Unit Name</th>
+                  <th>Unit Code</th>
                   <th>Punch In Date</th>
                   <th>Punch In Time</th>
-                  <th>Punch Out Date</th>
+                  {/* <th>Punch Out Date</th>
                   <th>Punch Out Time</th>
-                  <th>Punch In Site</th>
+                  <th>Punch In Site</th> */}
                   <th>QR Verification Status</th>
                   {/* <th>Attendance Status</th> */}
                 </tr>
@@ -322,24 +326,26 @@ function AttendanceReport() {
                     <td>{record.employeeName || "—"}</td>
 
                     <td>{record.mobile || "—"}</td>
+                    <td>{record.solId || "—"}</td>
+                    <td>{record.unitName || "—"}</td>
+                    <td>{record.unitCode || "—"}</td>
 
                     <td>{formatDate(record.punchInDate)}</td>
 
                     <td>{formatTime(record.punchInTime)}</td>
 
-                    <td>{formatDate(record.punchOutDate)}</td>
+                    {/* <td>{formatDate(record.punchOutDate)}</td>
 
                     <td>{formatTime(record.punchOutTime)}</td>
 
-                    <td>{record.punchInSite || "—"}</td>
+                    <td>{record.punchInSite || "—"}</td> */}
 
                     <td>
                       <span
-                        className={`status-badge ${
-                          record.qrVerificationStatus === "Verified"
+                        className={`status-badge ${record.qrVerificationStatus === "Verified"
                             ? "verified"
                             : "not-verified"
-                        }`}
+                          }`}
                       >
                         {record.qrVerificationStatus || "—"}
                       </span>
@@ -364,7 +370,7 @@ function AttendanceReport() {
           </div>
         )}
 
-        {}
+        { }
         {!loading && !error && totalRecords > 0 && (
           <div className="pagination-section">
 

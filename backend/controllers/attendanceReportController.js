@@ -39,6 +39,9 @@ CONVERT(VARCHAR(8), a.punch_out_time, 108) AS punchOutTime,
 
             pinQR.QRValue AS punchInQRValue,
             pinQR.LocationName AS punchInSite,
+            um.Solid AS solId,
+            um.UnitName AS unitName,
+um.UnitCode AS unitCode,
 
             poutQR.QRValue AS punchOutQRValue,
             poutQR.LocationName AS punchOutSite,
@@ -70,6 +73,9 @@ CONVERT(VARCHAR(8), a.punch_out_time, 108) AS punchOutTime,
 
           LEFT JOIN dbo.QRgenerateMaster_Master pinQR
             ON pinQR.ID = a.PunchInQRMasterID
+
+            LEFT JOIN dbo.UnitMaster um
+    ON um.UnitCode = pinQR.UnitCode
 
           LEFT JOIN dbo.QRgenerateMaster_Master poutQR
             ON poutQR.ID = a.PunchOutQRMasterID
