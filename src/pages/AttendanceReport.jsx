@@ -1,5 +1,6 @@
 
-import { useEffect, useMemo, useState } from "react";
+//import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
 import * as XLSX from "xlsx";
 import "./AttendanceReport.css";
@@ -56,7 +57,13 @@ function AttendanceReport() {
   const [qrStatus, setQrStatus] = useState("");
 
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(100);
+  const fileInputRef = useRef(null);
+const [uploading, setUploading] = useState(false);
+const [uploadResult, setUploadResult] = useState(null);
+const [uploadError, setUploadError] = useState("");
+const [uploadSuccess, setUploadSuccess] = useState("");
+const [refreshKey, setRefreshKey] = useState(0);
 
 
   useEffect(() => {
@@ -112,7 +119,7 @@ function AttendanceReport() {
       isActive = false;
       clearTimeout(timer);
     };
-  }, [search, attendanceStatus, qrStatus]);
+  }, [search, attendanceStatus, qrStatus, refreshKey]);
 
 
   useEffect(() => {
@@ -183,6 +190,78 @@ function AttendanceReport() {
     );
   };
 
+  const downloadTemplate = () => {
+  const headers = [
+    "State",
+    "Unit",
+    "NIGHT ROUNDER NAME",
+    "Contact No.",
+  ];
+
+  const worksheet = XLSX.utils.aoa_to_sheet([
+    headers,
+    ["Delhi", "APS Office", "", ""],
+  ]);
+
+  
+  worksheet["!cols"] = [
+    { wch: 20 },
+    { wch: 25 },
+    { wch: 30 },
+    { wch: 20 },
+  ];
+
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, "Employee Upload");
+
+  XLSX.writeFile(
+    workbook,
+    "Third_Party_Employee_Upload_Template.xlsx"
+  );
+};
+
+const handleBulkUpload = async (event) => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+
+  setUploadResult(null);
+  setUploadError("");
+  setUploadSuccess("");
+
+  const formData = new FormData();
+  formData.append("file", file);
+
+  try {
+    setUploading(true);
+
+    const response = await axios.post(
+      `${API_URL}/attendance-report/bulk-upload`,
+      formData
+    );
+
+    // if (response.data.success) {
+    //   setUploadResult(response.data);
+    //   setRefreshKey((prev) => prev + 1);
+    // } else {
+    //   setUploadError(response.data.message);
+    // }
+
+    if (response.data.success) {
+  setUploadSuccess("Excel file uploaded successfully!");
+  setRefreshKey((prev) => prev + 1);
+} else {
+  setUploadError(response.data.message);
+}
+  } catch (err) {
+    setUploadError(
+      err.response?.data?.message || "Unable to upload Excel file."
+    );
+  } finally {
+    setUploading(false);
+    event.target.value = "";
+  }
+};
+
 
   const clearFilters = () => {
     setSearch("");
@@ -203,17 +282,48 @@ function AttendanceReport() {
           </p>
         </div>
 
-        <button
-          type="button"
-          className="export-button"
-          onClick={exportToExcel}
-          disabled={loading || attendanceData.length === 0}
-        >
-          Export to Excel
-        </button>
-      </div>
+       <div className="attendance-header-actions">
+  <button
+    type="button"
+    className="template-button"
+    onClick={downloadTemplate}
+  >
+    Download Template
+  </button>
 
+  <input
+    ref={fileInputRef}
+    type="file"
+    accept=".xlsx,.xls"
+    onChange={handleBulkUpload}
+    style={{ display: "none" }}
+  />
+
+  <button
+    type="button"
+    className="upload-button"
+    onClick={() => fileInputRef.current?.click()}
+    disabled={uploading}
+  >
+    {uploading ? "Uploading..." : "Upload Excel"}
+  </button>
+
+  <button
+    type="button"
+    className="export-button"
+    onClick={exportToExcel}
+    disabled={loading || attendanceData.length === 0}
+  >
+    Export to Excel
+  </button>
+</div>
+</div>
       { }
+      {uploadSuccess && (
+  <div className="upload-success">
+    {uploadSuccess}
+  </div>
+)}
       <div className="filter-section">
 
         <div className="filter-group search-filter">

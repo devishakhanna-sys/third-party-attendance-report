@@ -1,4 +1,5 @@
 const { sql, poolPromise } = require("../config/db");
+const XLSX = require("xlsx");
 
 exports.getAttendanceReport = async (req, res) => {
   try {
@@ -121,6 +122,182 @@ um.UnitCode AS unitCode,
     return res.status(500).json({
       success: false,
       message: "Failed to fetch attendance report.",
+      error: error.message,
+    });
+  }
+};
+
+exports.bulkUploadThirdPartyEmployees = async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        message: "Please upload an Excel file.",
+      });
+    }
+
+    const workbook = XLSX.read(req.file.buffer, {
+      type: "buffer",
+    });
+
+    const sheetName = workbook.SheetNames[0];
+
+    if (!sheetName) {
+      return res.status(400).json({
+        success: false,
+        message: "Excel sheet is empty.",
+      });
+    }
+
+    const worksheet = workbook.Sheets[sheetName];
+
+    const rows = XLSX.utils.sheet_to_json(worksheet, {
+      header: 1,
+      defval: "",
+      raw: false,
+    });
+
+    if (!rows.length) {
+      return res.status(400).json({
+        success: false,
+        message: "Excel file has no headers.",
+      });
+    }
+
+    
+    const normalizeHeader = (value) =>
+      String(value || "")
+        .trim()
+        .replace(/\s+/g, " ")
+        .toUpperCase();
+
+    const headers = rows[0].map(normalizeHeader);
+
+    const requiredHeaders = [
+      "STATE",
+      "UNIT",
+      "NIGHT ROUNDER NAME",
+      "CONTACT NO.",
+    ];
+
+    const missingHeaders = requiredHeaders.filter(
+      (header) => !headers.includes(header),
+    );
+
+    if (missingHeaders.length > 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid Excel headers.",
+        missingHeaders,
+        expectedHeaders: requiredHeaders,
+      });
+    }
+
+    const nameIndex = headers.indexOf("NIGHT ROUNDER NAME");
+    const mobileIndex = headers.indexOf("CONTACT NO.");
+
+    const pool = await poolPromise;
+
+    let insertedCount = 0;
+    let duplicateCount = 0;
+    let failedCount = 0;
+
+    const duplicateRecords = [];
+    const failedRecords = [];
+
+    
+    for (let i = 1; i < rows.length; i++) {
+      const row = rows[i];
+
+      
+      if (row.every((value) => String(value).trim() === "")) {
+        continue;
+      }
+
+      const employeeName = String(row[nameIndex] ?? "").trim();
+
+      const mobile = String(row[mobileIndex] ?? "").trim();
+
+      try {
+        const result = await pool
+          .request()
+          .input("EmployeeName", sql.NVarChar(255), employeeName)
+          .input("Mobile", sql.NVarChar(50), mobile).query(`
+            IF EXISTS (
+              SELECT 1
+              FROM dbo.thirdPartyEmployees
+              WHERE mobile = @Mobile
+            )
+            BEGIN
+              SELECT 'DUPLICATE' AS uploadStatus;
+            END
+            ELSE
+            BEGIN
+              INSERT INTO dbo.thirdPartyEmployees
+              (
+                name,
+                mobile,
+                IsMobileVerified
+              )
+              VALUES
+              (
+                @EmployeeName,
+                @Mobile,
+                1
+              );
+
+              SELECT 'INSERTED' AS uploadStatus;
+            END
+          `);
+
+        const status = result.recordset[0].uploadStatus;
+
+        if (status === "DUPLICATE") {
+          duplicateCount++;
+
+          duplicateRecords.push({
+            row: i + 1,
+            name: employeeName,
+            mobile,
+            message: "Mobile number already exists.",
+          });
+        } else {
+          insertedCount++;
+        }
+      } catch (rowError) {
+        failedCount++;
+
+        failedRecords.push({
+          row: i + 1,
+          name: employeeName,
+          mobile,
+          message: rowError.message,
+        });
+
+        console.error(
+          `Third-party employee upload error at row ${i + 1}:`,
+          rowError,
+        );
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Bulk upload processing completed.",
+      summary: {
+        inserted: insertedCount,
+        duplicates: duplicateCount,
+        failed: failedCount,
+      },
+      duplicateRecords,
+      failedRecords,
+    });
+  } catch (error) {
+    console.error("Bulk employee upload error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to process Excel upload.",
       error: error.message,
     });
   }
