@@ -49,8 +49,12 @@ function formatTime(value) {
 
 function AttendanceReport() {
   const [attendanceData, setAttendanceData] = useState([]);
+  const [stateOptions, setStateOptions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [selectedState, setSelectedState] = useState("");
+const [fromDate, setFromDate] = useState("");
+const [toDate, setToDate] = useState("");
 
   const [search, setSearch] = useState("");
   const [attendanceStatus, setAttendanceStatus] = useState("");
@@ -77,19 +81,24 @@ const [refreshKey, setRefreshKey] = useState(0);
         const response = await axios.get(
           `${API_URL}/attendance-report`,
           {
-            params: {
-              search: search.trim() || undefined,
-              attendanceStatus: attendanceStatus || undefined,
-              qrStatus: qrStatus || undefined,
-            },
+           params: {
+  search: search.trim() || undefined,
+  attendanceStatus: attendanceStatus || undefined,
+  qrStatus: qrStatus || undefined,
+  state: selectedState || undefined,
+  fromDate: fromDate || undefined,
+  toDate: toDate || undefined,
+},
           }
         );
 
         if (!isActive) return;
 
         if (response.data.success) {
-          setAttendanceData(response.data.data || []);
-        } else {
+  setAttendanceData(response.data.data || []);
+  setStateOptions(response.data.states || []);
+}
+        else {
           setAttendanceData([]);
           setError(
             response.data.message ||
@@ -119,15 +128,34 @@ const [refreshKey, setRefreshKey] = useState(0);
       isActive = false;
       clearTimeout(timer);
     };
-  }, [search, attendanceStatus, qrStatus, refreshKey]);
+}, [
+  search,
+  attendanceStatus,
+  qrStatus,
+  selectedState,
+  fromDate,
+  toDate,
+  refreshKey,
+]);
 
 
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [search, attendanceStatus, qrStatus]);
+ useEffect(() => {
+  setCurrentPage(1);
+}, [
+  search,
+  attendanceStatus,
+  qrStatus,
+  selectedState,
+  fromDate,
+  toDate,
+]);
 
 
-  const totalRecords = attendanceData.length;
+  
+
+const filteredAttendanceData = attendanceData;
+
+const totalRecords = filteredAttendanceData.length;
 
   const totalPages = Math.max(
     1,
@@ -142,9 +170,9 @@ const [refreshKey, setRefreshKey] = useState(0);
   );
 
 
-  const currentRecords = useMemo(() => {
-    return attendanceData.slice(startIndex, endIndex);
-  }, [attendanceData, startIndex, endIndex]);
+ const currentRecords = useMemo(() => {
+  return filteredAttendanceData.slice(startIndex, endIndex);
+}, [filteredAttendanceData, startIndex, endIndex]);
 
 
   useEffect(() => {
@@ -155,19 +183,24 @@ const [refreshKey, setRefreshKey] = useState(0);
 
 
   const exportToExcel = () => {
-    if (attendanceData.length === 0) {
+    //if (attendanceData.length === 0) {
+    if (filteredAttendanceData.length === 0) {
       alert("No attendance records available to export.");
       return;
     }
 
-    const exportData = attendanceData.map((record, index) => ({
+    //const exportData = attendanceData.map((record, index) => ({
+      const exportData = filteredAttendanceData.map((record, index) => ({
       "S.No.": index + 1,
       "Employee Name": record.employeeName || "",
       "Mobile Number": record.mobile || "",
       "Sol Id": record.solId || "—",
+      "State": record.state || "—",
+"City": record.city || "—",
       "Unit Name": record.unitName || "—",
 "Unit Code": record.unitCode || "—",
       "Punch In Date": formatDate(record.punchInDate),
+      "Round Visit": record.roundVisit || "—",
       "Punch In Time": formatTime(record.punchInTime),
      
       "QR Verification Status":
@@ -264,12 +297,14 @@ const handleBulkUpload = async (event) => {
 
 
   const clearFilters = () => {
-    setSearch("");
-    setAttendanceStatus("");
-    setQrStatus("");
-    setCurrentPage(1);
-  };
-
+  setSearch("");
+  setAttendanceStatus("");
+  setQrStatus("");
+  setSelectedState("");
+  setFromDate("");
+  setToDate("");
+  setCurrentPage(1);
+};
   return (
     <div className="attendance-report-page">
 
@@ -312,7 +347,7 @@ const handleBulkUpload = async (event) => {
     type="button"
     className="export-button"
     onClick={exportToExcel}
-    disabled={loading || attendanceData.length === 0}
+    disabled={loading || filteredAttendanceData.length === 0}
   >
     Export to Excel
   </button>
@@ -322,6 +357,12 @@ const handleBulkUpload = async (event) => {
       {uploadSuccess && (
   <div className="upload-success">
     {uploadSuccess}
+  </div>
+)}
+
+{uploadError && (
+  <div className="upload-error">
+    {uploadError}
   </div>
 )}
       <div className="filter-section">
@@ -339,6 +380,57 @@ const handleBulkUpload = async (event) => {
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
+
+        <div className="filter-group">
+  <label htmlFor="stateFilter">State</label>
+
+  <select
+    id="stateFilter"
+    value={selectedState}
+    onChange={(e) => {
+      setSelectedState(e.target.value);
+      setCurrentPage(1);
+    }}
+  >
+    <option value="">All States</option>
+
+    {stateOptions.map((state) => (
+      <option key={state} value={state}>
+        {state}
+      </option>
+    ))}
+  </select>
+</div>
+
+<div className="filter-group">
+  <label htmlFor="fromDate">From Date</label>
+
+  <input
+    type="date"
+    id="fromDate"
+    value={fromDate}
+    max={toDate || undefined}
+    onChange={(e) => {
+      setFromDate(e.target.value);
+      setCurrentPage(1);
+    }}
+  />
+</div>
+
+<div className="filter-group">
+  <label htmlFor="toDate">To Date</label>
+
+  <input
+    type="date"
+    id="toDate"
+    value={toDate}
+    min={fromDate || undefined}
+    onChange={(e) => {
+      setToDate(e.target.value);
+      setCurrentPage(1);
+    }}
+  />
+</div>
 
         {/* <div className="filter-group">
           <label htmlFor="attendanceStatus">
@@ -402,7 +494,7 @@ const handleBulkUpload = async (event) => {
           <div className="report-error">
             {error}
           </div>
-        ) : attendanceData.length === 0 ? (
+        ) : filteredAttendanceData.length === 0 ? (
           <div className="report-message">
             No attendance records found.
           </div>
@@ -416,9 +508,12 @@ const handleBulkUpload = async (event) => {
                   <th>Employee Name</th>
                   <th>Mobile Number</th>
                   <th>Sol Id</th>
+                  <th>State</th>
+<th>City</th>
                   <th>Unit Name</th>
                   <th>Unit Code</th>
                   <th>Punch In Date</th>
+                  <th>Round Visit</th>
                   <th>Punch In Time</th>
                   {/* <th>Punch Out Date</th>
                   <th>Punch Out Time</th>
@@ -437,10 +532,13 @@ const handleBulkUpload = async (event) => {
 
                     <td>{record.mobile || "—"}</td>
                     <td>{record.solId || "—"}</td>
+                    <td>{record.state || "—"}</td>
+<td>{record.city || "—"}</td>
                     <td>{record.unitName || "—"}</td>
                     <td>{record.unitCode || "—"}</td>
 
                     <td>{formatDate(record.punchInDate)}</td>
+                    <td>{record.roundVisit || "—"}</td>
 
                     <td>{formatTime(record.punchInTime)}</td>
 

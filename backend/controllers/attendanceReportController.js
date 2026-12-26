@@ -3,7 +3,8 @@ const XLSX = require("xlsx");
 
 exports.getAttendanceReport = async (req, res) => {
   try {
-    const { fromDate, toDate, search, qrStatus, attendanceStatus } = req.query;
+    const { fromDate, toDate, search, qrStatus, attendanceStatus, state } =
+      req.query;
 
     const pool = await poolPromise;
 
@@ -14,10 +15,17 @@ exports.getAttendanceReport = async (req, res) => {
       .input("Search", sql.NVarChar(100), search ? search.trim() : null)
       .input("QRStatus", sql.NVarChar(30), qrStatus || null)
       .input("AttendanceStatus", sql.NVarChar(30), attendanceStatus || null)
-      .query(`
+      .input("State", sql.NVarChar(100), state || null).query(`
         WITH AttendanceData AS (
           SELECT
             a.id AS attendanceID,
+            ROW_NUMBER() OVER (
+  PARTITION BY
+    a.mobile,
+    a.PunchInQRMasterID,
+    a.punch_in_date
+  ORDER BY a.punch_in_time, a.id
+) AS roundNumber,
 
             e.name AS employeeName,
             a.mobile AS mobile,
@@ -41,6 +49,8 @@ CONVERT(VARCHAR(8), a.punch_out_time, 108) AS punchOutTime,
             pinQR.QRValue AS punchInQRValue,
             pinQR.LocationName AS punchInSite,
             um.Solid AS solId,
+            um.StateName AS state,
+um.CityName AS city,
             um.UnitName AS unitName,
 um.UnitCode AS unitCode,
 
@@ -82,9 +92,16 @@ um.UnitCode AS unitCode,
             ON poutQR.ID = a.PunchOutQRMasterID
         )
 
-        SELECT *
-        FROM AttendanceData
-        WHERE
+       SELECT
+  *,
+  CASE roundNumber
+    WHEN 1 THEN '1st'
+    WHEN 2 THEN '2nd'
+    WHEN 3 THEN '3rd'
+    ELSE CAST(roundNumber AS VARCHAR(10)) + 'th'
+  END AS roundVisit
+FROM AttendanceData
+WHERE
           (@FromDate IS NULL
             OR CAST(punchInDate AS DATE) >= @FromDate)
 
@@ -107,14 +124,27 @@ um.UnitCode AS unitCode,
             OR attendanceStatus = @AttendanceStatus
           )
 
+          AND (
+  @State IS NULL
+  OR state = @State
+)
+
         ORDER BY punchInDate DESC, punchInTime DESC;
       `);
+    const statesResult = await pool.request().query(`
+  SELECT DISTINCT
+    LTRIM(RTRIM(StateName)) AS state
+  FROM dbo.UnitMaster
+  WHERE NULLIF(LTRIM(RTRIM(StateName)), '') IS NOT NULL
+  ORDER BY state;
+`);
 
     return res.status(200).json({
       success: true,
       message: "Attendance report fetched successfully.",
       totalRecords: result.recordset.length,
       data: result.recordset,
+      states: statesResult.recordset.map((row) => row.state),
     });
   } catch (error) {
     console.error("Attendance report error:", error);
@@ -164,7 +194,6 @@ exports.bulkUploadThirdPartyEmployees = async (req, res) => {
       });
     }
 
-    
     const normalizeHeader = (value) =>
       String(value || "")
         .trim()
@@ -205,11 +234,9 @@ exports.bulkUploadThirdPartyEmployees = async (req, res) => {
     const duplicateRecords = [];
     const failedRecords = [];
 
-    
     for (let i = 1; i < rows.length; i++) {
       const row = rows[i];
 
-      
       if (row.every((value) => String(value).trim() === "")) {
         continue;
       }

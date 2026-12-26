@@ -511,3 +511,13 @@
   font-weight: 600;
 }
 
+.upload-error {
+  padding: 12px 16px;
+  margin-bottom: 15px;
+  background: #fee2e2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+  font-size: 14px;
+}
+
